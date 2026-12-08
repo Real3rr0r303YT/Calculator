@@ -91,4 +91,26 @@ class CalcTest {
         assertEquals("42+1", type("6×7=+1").expression)
         assertEquals("9", type("6×7=9").expression)
     }
+
+    @Test
+    fun historyKeepsNewestFirstWithoutDuplicates() {
+        var list = emptyList<io.github.r3rr0r.rechner.calc.HistoryEntry>()
+        val a = io.github.r3rr0r.rechner.calc.HistoryEntry("1+1", "2")
+        val b = io.github.r3rr0r.rechner.calc.HistoryEntry("2×3", "6")
+        list = io.github.r3rr0r.rechner.calc.History.add(list, a)
+        list = io.github.r3rr0r.rechner.calc.History.add(list, b)
+        list = io.github.r3rr0r.rechner.calc.History.add(list, a)
+        assertEquals(listOf(a, b), list)
+    }
+
+    @Test
+    fun recallInsertsResultIntoInput() {
+        val h = io.github.r3rr0r.rechner.calc.History
+        assertEquals("6", h.recall(CalcState(), "6").expression)
+        assertEquals("1+6", h.recall(CalcState(expression = "1+"), "6").expression)
+        assertEquals("2×6", h.recall(CalcState(expression = "2"), "6").expression)
+        assertEquals("1+(−4)", h.recall(CalcState(expression = "1+"), "−4").expression)
+        assertEquals("6", h.recall(CalcState(expression = "9", evaluated = true), "6").expression)
+        assertEquals("7", h.recall(CalcState(expression = "1+"), "6").preview)
+    }
 }
