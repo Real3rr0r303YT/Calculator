@@ -1,5 +1,9 @@
 package io.github.r3rr0r.rechner.ui
 
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.heightIn
+import io.github.r3rr0r.rechner.calc.HistoryEntry
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -67,6 +71,7 @@ private val Mono = FontFamily.Monospace
 @Composable
 fun CalculatorScreen(vm: CalculatorViewModel = viewModel()) {
     var showSupport by rememberSaveable { mutableStateOf(false) }
+    var showHistory by rememberSaveable { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize().background(NColors.Black)) {
         Backdrop()
@@ -81,12 +86,21 @@ fun CalculatorScreen(vm: CalculatorViewModel = viewModel()) {
             Display(
                 state = vm.state,
                 onBack = { vm.onKey(Key.Back) },
+                onHistory = { showHistory = true },
                 modifier = Modifier.fillMaxWidth().weight(1f),
             )
             Spacer(Modifier.height(18.dp))
             Keypad(onKey = vm::onKey)
         }
         if (showSupport) SupportDialog(onDismiss = { showSupport = false })
+        if (showHistory) {
+            HistoryDialog(
+                entries = vm.history,
+                onPick = { vm.recall(it); showHistory = false },
+                onClear = vm::clearHistory,
+                onDismiss = { showHistory = false },
+            )
+        }
     }
 }
 
@@ -152,7 +166,7 @@ private fun Header(onSupport: () -> Unit) {
 /* ---------- Display ---------- */
 
 @Composable
-private fun Display(state: CalcState, onBack: () -> Unit, modifier: Modifier) {
+private fun Display(state: CalcState, onBack: () -> Unit, onHistory: () -> Unit, modifier: Modifier) {
     val shape = RoundedCornerShape(32.dp)
     val mainColor by animateColorAsState(
         when {
@@ -170,7 +184,18 @@ private fun Display(state: CalcState, onBack: () -> Unit, modifier: Modifier) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(6.dp).clip(CircleShape).background(NColors.Red))
             Spacer(Modifier.width(8.dp))
-            Text("STD · LIVE", color = NColors.Grey, fontFamily = Mono, fontSize = 11.sp, letterSpacing = 3.sp)
+            Text(
+                "STD · LIVE · VERLAUF",
+                color = NColors.Grey,
+                fontFamily = Mono,
+                fontSize = 11.sp,
+                letterSpacing = 3.sp,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(onClick = onHistory)
+                    .padding(vertical = 12.dp, horizontal = 4.dp)
+                    .semantics { contentDescription = "Verlauf öffnen" },
+            )
             Spacer(Modifier.weight(1f))
             Box(
                 Modifier
@@ -341,6 +366,54 @@ private fun KeyButton(def: KeyDef, onClick: () -> Unit, modifier: Modifier) {
 }
 
 /* ---------- Buy Me a Coffee ---------- */
+
+@Composable
+private fun HistoryDialog(
+    entries: List<HistoryEntry>,
+    onPick: (HistoryEntry) -> Unit,
+    onClear: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val shape = RoundedCornerShape(32.dp)
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier
+                .clip(shape)
+                .background(Color(0xFF0A0A0A))
+                .border(1.dp, Color.White.copy(alpha = 0.14f), shape)
+                .padding(24.dp),
+        ) {
+            Text("VERLAUF", color = NColors.White, fontFamily = Mono, fontSize = 14.sp, letterSpacing = 2.sp)
+            Spacer(Modifier.height(16.dp))
+            if (entries.isEmpty()) {
+                Text("Noch keine Rechnungen", color = NColors.Grey, fontSize = 14.sp)
+            } else {
+                LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                    items(entries) { e ->
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { onPick(e) }
+                                .padding(vertical = 10.dp, horizontal = 8.dp),
+                            horizontalAlignment = Alignment.End,
+                        ) {
+                            Text(e.expression, color = NColors.Grey, fontFamily = Mono, fontSize = 13.sp, maxLines = 1)
+                            Text("= " + e.result, color = NColors.White, fontFamily = Mono, fontSize = 20.sp, maxLines = 1)
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                if (entries.isNotEmpty()) {
+                    TextButton(onClick = onClear) { Text("Leeren", color = NColors.Red, fontFamily = Mono) }
+                }
+                TextButton(onClick = onDismiss) { Text("Schließen", color = NColors.Grey, fontFamily = Mono) }
+            }
+        }
+    }
+}
 
 @Composable
 private fun SupportDialog(onDismiss: () -> Unit) {
