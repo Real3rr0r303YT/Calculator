@@ -276,6 +276,12 @@ private data class KeyDef(val label: String, val style: KeyStyle, val key: Key, 
 
 private val KEYS = listOf(
     listOf(
+        KeyDef("√", KeyStyle.Function, Key.Root, "Wurzel"),
+        KeyDef("x²", KeyStyle.Function, Key.Square, "Quadrat"),
+        KeyDef("xʸ", KeyStyle.Function, Key.Op('^'), "hoch"),
+        KeyDef("π", KeyStyle.Function, Key.Pi, "Pi"),
+    ),
+    listOf(
         KeyDef("AC", KeyStyle.Function, Key.Clear, "Alles löschen"),
         KeyDef("( )", KeyStyle.Function, Key.Paren, "Klammer"),
         KeyDef("%", KeyStyle.Function, Key.Percent, "Prozent"),

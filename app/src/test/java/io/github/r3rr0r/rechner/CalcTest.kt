@@ -19,7 +19,10 @@ class CalcTest {
             val k = when (c) {
                 in '0'..'9' -> Key.Digit(c)
                 '.' -> Key.Dot
-                '+', '−', '×', '÷' -> Key.Op(c)
+                '+', '−', '×', '÷', '^' -> Key.Op(c)
+                'r' -> Key.Root
+                'q' -> Key.Square
+                'π' -> Key.Pi
                 '%' -> Key.Percent
                 'p' -> Key.Paren
                 's' -> Key.Sign
@@ -31,6 +34,23 @@ class CalcTest {
             st = CalcLogic.reduce(st, k)
         }
         return st
+    }
+
+    @Test fun scientificKeys() {
+        assertEquals("1024", eval("2^10"))
+        assertEquals("−4", eval("-2^2"))
+        assertEquals("512", eval("2^3^2"))
+        assertEquals("0.125", eval("2^-3"))
+        assertEquals("3", eval("√9"))
+        assertEquals("1.41421356237", eval("√2"))
+        assertEquals("6.28318530718", eval("2×π"))
+        assertEquals("3", eval("9^0.5"))
+        assertEquals("25", type("5q=").expression)
+        assertEquals("2×√", type("2r").expression)
+        assertEquals("2×π×3", type("2π3").expression)
+        assertEquals("4", type("r16=").expression)
+        assertEquals("8", type("2^3").preview)
+        assertEquals("3.14159265359", type("π").preview)
     }
 
     @Test fun basics() {

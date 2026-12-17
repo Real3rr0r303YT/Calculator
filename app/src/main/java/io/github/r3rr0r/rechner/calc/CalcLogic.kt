@@ -15,6 +15,9 @@ sealed interface Key {
     data object Percent : Key
     data object Paren : Key
     data object Sign : Key
+    data object Root : Key
+    data object Square : Key
+    data object Pi : Key
     data object Clear : Key
     data object Back : Key
     data object Equals : Key
@@ -24,7 +27,7 @@ sealed interface Key {
 object CalcLogic {
 
     const val MAX_LEN = 80
-    private const val OPS = "+−×÷"
+    private const val OPS = "+−×÷^"
 
     fun reduce(state: CalcState, key: Key): CalcState {
         val s = if (state.error) state.copy(expression = "", error = false, evaluated = false) else state
@@ -39,13 +42,16 @@ object CalcLogic {
             Key.Percent -> edit(s, percent(s.expression))
             Key.Paren -> edit(s, paren(s.expression))
             Key.Sign -> edit(s, sign(s.expression))
+            Key.Root -> edit(s, implicitTimes(fresh(s)) + "√")
+            Key.Pi -> edit(s, implicitTimes(fresh(s)) + "π")
+            Key.Square -> if (closesValue(s.expression.lastOrNull())) edit(s, s.expression + "^2") else s
         }
     }
 
     fun preview(expression: String): String? {
         var t = expression
-        while (t.isNotEmpty() && (t.last() in OPS || t.last() == '(')) t = t.dropLast(1)
-        if (t.isEmpty() || t.drop(1).none { it in "+−×÷%(" }) return null
+        while (t.isNotEmpty() && (t.last() in OPS || t.last() == '(' || t.last() == '√')) t = t.dropLast(1)
+        if (t.isEmpty() || t.none { it in "√π" } && t.drop(1).none { it in "+−×÷^%(" }) return null
         return try {
             Evaluator.format(Evaluator.evaluate(t))
         } catch (e: Exception) {
@@ -72,12 +78,15 @@ object CalcLogic {
 
     private fun lastNumber(e: String) = e.takeLastWhile { it.isDigit() || it == '.' || it == 'E' }
 
-    private fun closesValue(c: Char?) = c != null && (c.isDigit() || c == ')' || c == '%' || c == '.')
+    private fun closesValue(c: Char?) = c != null && (c.isDigit() || c == ')' || c == '%' || c == '.' || c == 'π')
+
+    /** "2" + √ reads as 2×√…; after an operator or "(" nothing is inserted. */
+    private fun implicitTimes(e: String) = if (closesValue(e.lastOrNull())) "$e×" else e
 
     private fun digit(expr: String, d: Char): String {
         var e = expr
         val last = e.lastOrNull()
-        if (last == ')' || last == '%') e += "×"
+        if (last == ')' || last == '%' || last == 'π') e += "×"
         if (lastNumber(e) == "0") e = e.dropLast(1)
         return e + d
     }
@@ -85,7 +94,7 @@ object CalcLogic {
     private fun dot(expr: String): String {
         var e = expr
         val last = e.lastOrNull()
-        if (last == ')' || last == '%') e += "×"
+        if (last == ')' || last == '%' || last == 'π') e += "×"
         val num = lastNumber(e)
         if ('.' in num || 'E' in num) return expr
         if (num.isEmpty()) e += "0"

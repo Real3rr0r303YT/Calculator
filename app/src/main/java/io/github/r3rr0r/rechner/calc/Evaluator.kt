@@ -12,9 +12,10 @@ class CalcException(message: String) : Exception(message)
  * Grammar:
  *   expr    := term (('+' | '-') term)*
  *   term    := unary (('*' | '/') unary)*
- *   unary   := ('-' | '+') unary | postfix
+ *   unary   := ('-' | '+') unary | power
+ *   power   := postfix ('^' unary)?        // right-associative, binds tighter than unary minus: -2^2 = -4
  *   postfix := primary '%'*
- *   primary := number | '(' expr ')'?      // missing ')' at the end is auto-closed
+ *   primary := number | 'π' | '√' primary | '(' expr ')'?   // missing ')' at the end is auto-closed
  *
  * Percent: "a + b%" -> a + a*b/100, "a - b%" -> a - a*b/100, otherwise b% = b/100.
  */
@@ -24,6 +25,8 @@ object Evaluator {
     private val HUNDRED = BigDecimal(100)
     private val BIG = BigDecimal("1E12")
     private val SMALL = BigDecimal("1E-6")
+    private val PI = BigDecimal("3.141592653589793238462643383279503")
+    private const val MAX_POW = 999
 
     fun evaluate(expression: String): BigDecimal {
         val p = Parser(normalize(expression))
@@ -107,7 +110,26 @@ object Evaluator {
         private fun parseUnary(): Value = when {
             eat('-') -> parseUnary().let { it.copy(value = it.value.negate()) }
             eat('+') -> parseUnary()
-            else -> parsePostfix()
+            else -> parsePower()
+        }
+
+        private fun parsePower(): Value {
+            val base = parsePostfix()
+            if (!eat('^')) return base
+            return Value(power(base.value, parseUnary().value))
+        }
+
+        private fun power(base: BigDecimal, exp: BigDecimal): BigDecimal {
+            val whole = exp.stripTrailingZeros().scale() <= 0
+            if (whole && exp.abs() <= BigDecimal(MAX_POW)) {
+                val n = exp.toInt()
+                if (n < 0 && base.signum() == 0) throw CalcException("Division by zero")
+                return if (n >= 0) base.pow(n, MC) else BigDecimal.ONE.divide(base.pow(-n, MC), MC)
+            }
+            if (base.signum() < 0) throw CalcException("Not a real number")
+            val d = Math.pow(base.toDouble(), exp.toDouble())
+            if (d.isNaN() || d.isInfinite()) throw CalcException("Too large")
+            return BigDecimal(d, MC)
         }
 
         private fun parsePostfix(): Value {
@@ -117,6 +139,13 @@ object Evaluator {
         }
 
         private fun parsePrimary(): Value {
+            if (eat('π')) return Value(PI)
+            if (eat('√')) {
+                val x = parsePrimary().value
+                if (x.signum() < 0) throw CalcException("Not a real number")
+                // BigDecimal.sqrt needs API 33; double precision is plenty for 12 shown digits.
+                return Value(BigDecimal(Math.sqrt(x.toDouble()), MC))
+            }
             if (eat('(')) {
                 val inner = parseExpression()
                 if (!eat(')') && !atEnd()) throw CalcException("Missing ')'")
